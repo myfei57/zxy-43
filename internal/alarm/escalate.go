@@ -11,12 +11,12 @@ func (s *Service) Escalate(id string) (bool, error) {
 	if a.State != StateOpen {
 		return false, nil
 	}
-	baseline := a.RaisedAt
-	if baseline.Sub(a.RaisedAt) < a.Window {
+	now := s.clk.Now()
+	if now.Sub(a.RaisedAt) < a.Window {
 		return false, nil
 	}
 	a.State = StateEscalated
-	a.EscalatedAt = baseline
+	a.EscalatedAt = now
 	if err := s.save(a); err != nil {
 		return false, err
 	}
