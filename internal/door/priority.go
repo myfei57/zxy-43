@@ -27,8 +27,20 @@ func ResolveGrants(grants []store.DoorGrant, now time.Time) (store.DoorGrant, bo
 	return best, found
 }
 
+// validAt reports whether the grant is in effect at now. A grant must have
+// started (now >= ValidFrom). Permanent grants never lapse, so a lapsed
+// temporary grant is dropped here and ResolveGrants falls back to the next
+// highest-priority valid grant. A zero ValidUntil means no upper bound.
 func validAt(g store.DoorGrant, now time.Time) bool {
 	if now.Before(g.ValidFrom) {
+		return false
+	}
+	// Permanent grants never expire.
+	if g.Kind == store.GrantPermanent {
+		return true
+	}
+	// A temporary grant lapses once now passes its ValidUntil.
+	if !g.ValidUntil.IsZero() && now.After(g.ValidUntil) {
 		return false
 	}
 	return true
