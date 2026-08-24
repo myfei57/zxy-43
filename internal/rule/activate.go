@@ -3,8 +3,10 @@ package rule
 import "substation/internal/store"
 
 // Activate promotes a rule version to active only after the version
-// definition is durable, so a failed version write can never leave an active
-// rule without a persisted definition.
+// definition is durable. The version marker is persisted first and only then
+// is the rule record flipped to active, so the rule never becomes effective
+// before its version is written to storage. A failed version write leaves the
+// rule record untouched, never an active rule without a persisted definition.
 func (s *Service) Activate(id string, version int, payloadSHA string) error {
 	r, err := s.Get(id)
 	if err != nil {
@@ -13,12 +15,6 @@ func (s *Service) Activate(id string, version int, payloadSHA string) error {
 	if version <= r.Version {
 		return ErrVersionBehind
 	}
-	r.Active = true
-	r.Version = version
-	r.UpdatedAt = s.clk.Now()
-	if err := s.save(r); err != nil {
-		return err
-	}
 	v := store.RuleVersion{
 		RuleID:      id,
 		Version:     version,
@@ -26,6 +22,12 @@ func (s *Service) Activate(id string, version int, payloadSHA string) error {
 		PublishedAt: s.clk.Now(),
 	}
 	if err := store.SaveRuleVersion(s.root, v); err != nil {
+		return err
+	}
+	r.Active = true
+	r.Version = version
+	r.UpdatedAt = s.clk.Now()
+	if err := s.save(r); err != nil {
 		return err
 	}
 	return nil
