@@ -26,7 +26,7 @@ func (s *Service) Fire(id string) ([]FireResult, error) {
 		deviceIDs = append(deviceIDs, act.DeviceID)
 		res := FireResult{DeviceID: act.DeviceID, Action: act.Action}
 		if err := s.ctrl.Execute(act.DeviceID, act.Action, "linkage:"+id); err != nil {
-			return results, err
+			res.Err = err.Error()
 		}
 		results = append(results, res)
 	}
